@@ -8,6 +8,11 @@
       docker_daemon supports Ubuntu 26.04 and SLES 16 only
       (found {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}).
 
+- name: Detect systemd
+  ansible.builtin.stat:
+    path: /run/systemd/system
+  register: docker_daemon_systemd
+
 - name: Ensure the Docker config directory
   ansible.builtin.file:
     path: /etc/docker
@@ -33,7 +38,7 @@
   vars:
     docker_daemon_existing: >-
       {{ (docker_daemon_current.content | b64decode | from_json)
-         if (docker_daemon_current.content | default('') | length > 0)
+         if ((docker_daemon_current.content | default('') | b64decode | trim) | length > 0)
          else {} }}
     docker_daemon_merged: "{{ docker_daemon_existing | combine(docker_daemon_required, recursive=True) }}"
   notify: Restart docker

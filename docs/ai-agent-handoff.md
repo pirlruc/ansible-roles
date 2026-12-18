@@ -1,6 +1,6 @@
 # AI agent handoff — ansible-roles
 
-*Last updated: 2026-11-26 — CI calls common-threshold-drift. Main requires the existing CI checks and private vulnerability reporting is enabled.*
+*Last updated: 2026-12-18 — Decoupled docker/docker_daemon (2.0.0), fixed group_membership/SLES/daemon.json bugs, refreshed Molecule/devcontainer pins, and bumped ops workflows to commondevops v6.20.1 and containerdevops 6.17.1.*
 
 ## Identity
 
@@ -9,8 +9,8 @@
 | Remote | https://github.com/pirlruc/ansible-roles (public) |
 | Guardrails | submodule `docs/guardrails` tag **1.17.1** → `8508e93691aa3c4f769ecc215ddc83ecf26e70b2` |
 | Scaffold | submodule `.github/scaffold` tag **1.14.3** → `1fca8a3b79c10d38d5b39747d2363070a07503da` |
-| commondevops pin | tag **v6.12.0** → `ff65e7efbb7eea67bd659f886db0adb399f3a3f5` |
-| containerdevops pin | tag **6.10.0** → `b1cf0dead2b1a501bf1433fe72cdbbdad4e9132d` |
+| commondevops pin | tag **v6.20.1** → `b42163fe5b4b922f545fb1811d0397ac1d70af08` |
+| containerdevops pin | tag **6.17.1** → `0932e93c135aff3a2fc90c358cd45a8cdbc13f4a` |
 
 ## Delivery status
 

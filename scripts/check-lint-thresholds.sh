@@ -14,7 +14,7 @@ if [ ! -f "${SHELL_FILE}" ] || [ ! -f "${DOCKER_FILE}" ]; then
   exit 1
 fi
 
-python3 - "${SHELL_FILE}" "${DOCKER_FILE}" << 'PY'
+threshold="$(python3 - "${SHELL_FILE}" "${DOCKER_FILE}" << 'PY'
 import pathlib
 import sys
 
@@ -34,13 +34,11 @@ rc = pathlib.Path(".shellcheckrc").read_text()
 if f"severity={shell_level}" not in rc:
     print(f".shellcheckrc must set severity={shell_level}", file=sys.stderr)
     raise SystemExit(1)
-pathlib.Path("/tmp/hadolint-failure-threshold").write_text(str(hadolint_level))
-print(f"shellcheck_failure_threshold={shell_level}")
-print(f"hadolint_failure_threshold={hadolint_level}")
+print(f"shellcheck_failure_threshold={shell_level}", file=sys.stderr)
+print(f"hadolint_failure_threshold={hadolint_level}", file=sys.stderr)
+print(str(hadolint_level))
 PY
-
-threshold="$(cat /tmp/hadolint-failure-threshold)"
-rm -f /tmp/hadolint-failure-threshold
+)"
 
 PATH="${HOME}/.local/bin:${PATH}"
 export PATH

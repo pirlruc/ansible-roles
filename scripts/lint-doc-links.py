@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote
 
-SKIP_DIR_NAMES = {".git", "node_modules", "vendor"}
+SKIP_DIR_NAMES = {".git", ".venv", "node_modules", "vendor"}
 DOC_GLOBS = ("*.md", "*.mdc")
 FENCE_OPEN = re.compile(r"^(`{3,}|~{3,})")
 ABS_PREFIXES = ("http://", "https://", "mailto:", "tel:", "#")

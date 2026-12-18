@@ -3,4 +3,6 @@
   ansible.builtin.service:
     name: docker
     state: restarted
-  when: docker_manage_service | bool
+  when:
+    - docker_manage_service | bool
+    - docker_systemd.stat.exists | default(false)
