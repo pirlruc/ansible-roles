@@ -32,11 +32,12 @@
 - name: Read group membership before removal
   ansible.builtin.getent:
     database: group
-    key: "{{ item.0.group }}"
-  loop: "{{ group_membership_entries | subelements('members') }}"
-  loop_control:
-    label: "{{ item.0.group }}"
-  when: item.0.state | default('present') == 'absent'
+  when: >-
+    group_membership_entries
+    | selectattr('state', 'defined')
+    | selectattr('state', 'equalto', 'absent')
+    | list
+    | length > 0
 
 - name: Remove users from an existing group
   ansible.builtin.command:

@@ -7,7 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- CI calls `common-threshold-drift`.
+## [2.0.0] - 2026-12-18
+
+### Breaking Changes
+
+- Decoupled `roles/docker` from `roles/docker_daemon` (`AR-ROLE-002`): `roles/docker` no longer implicitly calls `include_role: docker_daemon`. Callers that want the hardened `/etc/docker/daemon.json` must invoke `docker_daemon` explicitly (`playbooks/orchestrate.yml` now invokes both).
+
+### Fixed
+
+- Fixed multi-group member removal in `roles/group_membership` by querying the full `group` `getent` database once instead of overwriting `ansible_facts.getent_group` inside a loop.
+- Made SLES `transactional-update` package installation idempotent in `roles/docker` by checking `rpm -q` before invoking `transactional-update`.
+- Handled whitespace-only `/etc/docker/daemon.json` files cleanly in `roles/docker_daemon`.
+- Refreshed Ubuntu 26.04 and SLES 16 pinned package versions in Molecule and devcontainer Dockerfiles.
+- Removed hardcoded `/tmp/hadolint-failure-threshold` temp file from `scripts/check-lint-thresholds.sh` and expanded `scripts/check-ci-local.sh` with `shellcheck`, `hadolint`, doc-link, guardrail, and optional Docker Molecule parity.
+
+### Changed
+
+- Upgraded pinned Python toolchain (`ansible-core==2.22.0`, `ansible-lint==26.11.0`, `molecule==26.11.0`, `molecule-plugins[docker]==26.11.0`) with hash-locked `requirements.txt`.
+- Bumped `commondevops` to `v6.20.1` and `containerdevops` to `6.17.1`; adopted `common-ansible-verify` `checkout_guardrails` + `packs_token` and `common-required-jobs`.
 
 ## [1.1.1] - 2026-11-25
 

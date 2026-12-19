@@ -2,7 +2,7 @@ name: release
 
 on:
   push:
-    tags: ["1.*"]
+    tags: ["*.*.*"]
 
 permissions: {}
 
@@ -10,7 +10,7 @@ jobs:
   publish:
     permissions:
       contents: write
-    uses: pirlruc/commondevops/.github/workflows/common-release.yml@ff65e7efbb7eea67bd659f886db0adb399f3a3f5 # v6.12.0
+    uses: pirlruc/commondevops/.github/workflows/common-release.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
     with:
       tag: ${{ github.ref_name }}
       attach_sbom: false

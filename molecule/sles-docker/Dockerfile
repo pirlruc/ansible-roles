@@ -2,6 +2,6 @@ FROM registry.suse.com/bci/bci-base:16.0@sha256:60c29bd0b778062d1a96ed3edca81361
 # Versions from the SLE-BCI 16.0 x86_64 product repository for this base digest.
 RUN zypper --non-interactive refresh \
     && zypper --non-interactive install \
-        python3=3.13.14-160000.1.1 \
-        sudo=1.9.17p1-160000.3.1 \
+        python3=3.13.16-160000.3.1 \
+        sudo=1.9.17p1-160000.4.1 \
     && zypper --non-interactive clean

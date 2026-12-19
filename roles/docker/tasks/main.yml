@@ -97,10 +97,20 @@
         key: "{{ docker_suse_gpgkey }}"
         state: present
 
+    - name: Check installed Docker packages on transactional SLES
+      ansible.builtin.command:
+        argv: "{{ ['rpm', '-q'] + docker_packages }}"
+      register: docker_sles_rpm_check
+      failed_when: false
+      changed_when: false
+      when: docker_use_transactional_update | bool
+
     - name: Install Docker with transactional-update
       ansible.builtin.command:
         argv: "{{ ['transactional-update', 'pkg', 'install', '--non-interactive'] + docker_packages }}"
-      when: docker_use_transactional_update | bool
+      when:
+        - docker_use_transactional_update | bool
+        - docker_sles_rpm_check.rc != 0
       changed_when: true
 
     - name: Install Docker packages
@@ -115,10 +125,6 @@
   ansible.builtin.stat:
     path: /run/systemd/system
   register: docker_systemd
-
-- name: Merge the hardened daemon.json
-  ansible.builtin.include_role:
-    name: docker_daemon
 
 - name: Enable and start Docker
   ansible.builtin.service:

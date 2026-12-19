@@ -1,9 +1,8 @@
 # Token-free Ansible job so Dependabot can merge (CI-024).
-# common-ansible-verify installs from requirements.txt with --require-hashes
-# and does not read a secret. The private guardrails submodule is checked
-# only by the thresholds job, which is skipped for dependabot[bot].
-# Container jobs use a public image. This repo has no pull token for the
-# private ci-lint and ci-supply-chain packages.
+# common-ansible-verify installs from requirements.txt with --require-hashes.
+# Non-Dependabot runs also check out docs/guardrails via packs_token.
+# Container jobs use a public image because this repo has no pull token for
+# private ci-lint / ci-supply-chain packages.
 name: ci
 
 on:
@@ -16,15 +15,17 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   ansible:
     name: common-ansible-verify
     permissions:
       contents: read
-    uses: pirlruc/commondevops/.github/workflows/common-ansible-verify.yml@ff65e7efbb7eea67bd659f886db0adb399f3a3f5
+    uses: >-
+      pirlruc/commondevops/.github/workflows/common-ansible-verify.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08
+    secrets:
+      packs_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
     with:
       scenarios: |
         ubuntu-accounts
@@ -35,9 +36,11 @@ jobs:
         sles-docker-daemon
       playbooks: |
         playbooks/orchestrate.yml
-      # The guardrail reader needs the private submodule. Thresholds runs it.
-      check_script: ""
-      scripts_ref: ff65e7efbb7eea67bd659f886db0adb399f3a3f5
+      checkout_guardrails: ${{ github.event.pull_request.user.login != 'dependabot[bot]' }}
+      check_script: >-
+        ${{ github.event.pull_request.user.login != 'dependabot[bot]'
+        && 'scripts/check-ansible-guardrails.py' || '' }}
+      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
       blocking: true
 
   infra-lint:
@@ -46,7 +49,8 @@ jobs:
     permissions:
       contents: read
       packages: read
-    uses: pirlruc/commondevops/.github/workflows/common-infra-lint.yml@ff65e7efbb7eea67bd659f886db0adb399f3a3f5
+    uses: >-
+      pirlruc/commondevops/.github/workflows/common-infra-lint.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08
     with:
       blocking: true
       working_directory: .
@@ -59,23 +63,25 @@ jobs:
         molecule/sles-docker/Dockerfile
         molecule/ubuntu-docker-daemon/Dockerfile
         molecule/sles-docker-daemon/Dockerfile
-      scripts_ref: ff65e7efbb7eea67bd659f886db0adb399f3a3f5
+      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
       container_image: >-
         ghcr.io/catthehacker/ubuntu:act-24.04@sha256:dff4ec57d90046a7283aafc314298380be82bfeccb9ad0f1b36c4ebe74aabe78
       mount_runner_git: false
+      install_runner_packages: true
 
   docs:
     name: common-doc-verify
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     permissions:
       contents: read
-    uses: pirlruc/commondevops/.github/workflows/common-doc-verify.yml@ff65e7efbb7eea67bd659f886db0adb399f3a3f5
+    uses: >-
+      pirlruc/commondevops/.github/workflows/common-doc-verify.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08
     with:
       blocking: true
       run_link_lint: true
       run_markdownlint: false
       run_shfmt: false
-      scripts_ref: ff65e7efbb7eea67bd659f886db0adb399f3a3f5
+      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
 
   secrets-sast:
     name: common-secrets-sast
@@ -84,34 +90,38 @@ jobs:
       contents: read
       packages: read
       security-events: write
-    uses: pirlruc/commondevops/.github/workflows/common-secrets-sast.yml@ff65e7efbb7eea67bd659f886db0adb399f3a3f5
+    uses: >-
+      pirlruc/commondevops/.github/workflows/common-secrets-sast.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08
     with:
       blocking: true
       working_directory: .
-      scripts_ref: ff65e7efbb7eea67bd659f886db0adb399f3a3f5
+      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
       container_image: >-
         ghcr.io/catthehacker/ubuntu:act-24.04@sha256:dff4ec57d90046a7283aafc314298380be82bfeccb9ad0f1b36c4ebe74aabe78
       mount_runner_git: false
+      install_runner_packages: true
 
   devcontainer:
     name: container-devcontainer
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     permissions:
       contents: read
-    uses: pirlruc/containerdevops/.github/workflows/container-devcontainer.yml@b1cf0dead2b1a501bf1433fe72cdbbdad4e9132d
+    uses: >-
+      pirlruc/containerdevops/.github/workflows/container-devcontainer.yml@0932e93c135aff3a2fc90c358cd45a8cdbc13f4a
     with:
       blocking: true
       dockerfile: .devcontainer/Dockerfile
-      scripts_ref: b1cf0dead2b1a501bf1433fe72cdbbdad4e9132d
+      scripts_ref: 0932e93c135aff3a2fc90c358cd45a8cdbc13f4a
 
   pins:
     name: common-pins-verify
     permissions:
       contents: read
-    uses: pirlruc/commondevops/.github/workflows/common-pins-verify.yml@ff65e7efbb7eea67bd659f886db0adb399f3a3f5
+    uses: >-
+      pirlruc/commondevops/.github/workflows/common-pins-verify.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08
     with:
       pin_script: scripts/check-submodule-pins.sh
-      scripts_ref: ff65e7efbb7eea67bd659f886db0adb399f3a3f5
+      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
 
   scaffold:
     name: common-scaffold-verify
@@ -119,12 +129,13 @@ jobs:
     permissions:
       contents: read
       issues: read
-    uses: pirlruc/commondevops/.github/workflows/common-scaffold-verify.yml@ff65e7efbb7eea67bd659f886db0adb399f3a3f5
+    uses: >-
+      pirlruc/commondevops/.github/workflows/common-scaffold-verify.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08
     secrets:
       packs_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
     with:
       blocking: true
-      scripts_ref: ff65e7efbb7eea67bd659f886db0adb399f3a3f5
+      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
 
   supply-chain:
     name: common-supply-chain
@@ -134,15 +145,17 @@ jobs:
       actions: read
       packages: read
       security-events: write
-    uses: pirlruc/commondevops/.github/workflows/common-supply-chain.yml@ff65e7efbb7eea67bd659f886db0adb399f3a3f5
+    uses: >-
+      pirlruc/commondevops/.github/workflows/common-supply-chain.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08
     with:
       blocking: true
       upload_sarif: true
       working_directory: .
-      scripts_ref: ff65e7efbb7eea67bd659f886db0adb399f3a3f5
+      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
       container_image: >-
         ghcr.io/catthehacker/ubuntu:act-24.04@sha256:dff4ec57d90046a7283aafc314298380be82bfeccb9ad0f1b36c4ebe74aabe78
       mount_runner_git: false
+      install_runner_packages: true
 
   scorecard:
     name: common-scorecard
@@ -154,7 +167,8 @@ jobs:
       actions: read
       id-token: write
       security-events: write
-    uses: pirlruc/commondevops/.github/workflows/common-scorecard.yml@ff65e7efbb7eea67bd659f886db0adb399f3a3f5
+    uses: >-
+      pirlruc/commondevops/.github/workflows/common-scorecard.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08
     with:
       blocking: true
       publish_results: true
@@ -164,11 +178,12 @@ jobs:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     permissions:
       contents: read
-    uses: pirlruc/commondevops/.github/workflows/common-threshold-drift.yml@ff65e7efbb7eea67bd659f886db0adb399f3a3f5
+    uses: >-
+      pirlruc/commondevops/.github/workflows/common-threshold-drift.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08
     secrets:
       checkout_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
     with:
-      scripts_ref: ff65e7efbb7eea67bd659f886db0adb399f3a3f5
+      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
       drift_script: scripts/check-threshold-drift.sh
 
   thresholds:
@@ -203,3 +218,23 @@ jobs:
 
       - name: Shell and Docker thresholds
         run: sh scripts/check-lint-thresholds.sh
+
+  required:
+    if: always()
+    needs:
+      - ansible
+      - infra-lint
+      - docs
+      - secrets-sast
+      - devcontainer
+      - pins
+      - scaffold
+      - supply-chain
+      - scorecard
+      - drift
+      - thresholds
+    permissions: {}
+    uses: >-
+      pirlruc/commondevops/.github/workflows/common-required-jobs.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08
+    with:
+      results: ${{ toJSON(needs) }}

@@ -25,6 +25,11 @@
         name: docker
       when: orchestrator_install_docker | default(false) | bool
 
+    - name: Configure hardened Docker daemon defaults
+      ansible.builtin.import_role:
+        name: docker_daemon
+      when: orchestrator_install_docker | default(false) | bool
+
     - name: Associate users with the docker group after install
       ansible.builtin.import_role:
         name: group_membership
