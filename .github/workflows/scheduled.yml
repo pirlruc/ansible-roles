@@ -1,0 +1,49 @@
+# Weekly watch jobs. Each one opens or closes a tracking issue and fails nothing else.
+name: scheduled
+
+on:
+  schedule:
+    - cron: "20 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  deviations:
+    permissions:
+      contents: read
+      issues: write
+    uses: pirlruc/commondevops/.github/workflows/common-deviation-reminder.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341
+
+  eol-ansible-core:
+    permissions:
+      contents: read
+      issues: write
+    uses: pirlruc/commondevops/.github/workflows/common-eol-watch.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341
+    with:
+      product: ansible-core
+      versions_file: requirements.in
+      versions_pattern: ansible-core==(\d+\.\d+)
+      concurrency_suffix: ansible-core
+
+  eol-ubuntu:
+    permissions:
+      contents: read
+      issues: write
+    uses: pirlruc/commondevops/.github/workflows/common-eol-watch.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341
+    with:
+      product: ubuntu
+      versions_file: molecule/ubuntu-accounts/Dockerfile
+      versions_pattern: FROM ubuntu:(\d+\.\d+)
+      concurrency_suffix: ubuntu
+
+  eol-sles:
+    permissions:
+      contents: read
+      issues: write
+    uses: pirlruc/commondevops/.github/workflows/common-eol-watch.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341
+    with:
+      product: sles
+      versions_file: molecule/sles-accounts/Dockerfile
+      versions_pattern: bci-base:(\d+\.\d+)
+      concurrency_suffix: sles

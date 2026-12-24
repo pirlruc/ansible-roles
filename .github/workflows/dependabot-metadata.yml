@@ -11,5 +11,5 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    # commondevops v6.12.0
-    uses: pirlruc/commondevops/.github/workflows/common-dependabot-metadata.yml@ff65e7efbb7eea67bd659f886db0adb399f3a3f5
+    # commondevops v6.33.0
+    uses: pirlruc/commondevops/.github/workflows/common-dependabot-metadata.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341

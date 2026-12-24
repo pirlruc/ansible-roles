@@ -19,7 +19,7 @@ Platforms: Ubuntu 26.04 and SLES 16.
 
 ## Guardrails
 
-[pirlruc/guardrails](https://github.com/pirlruc/guardrails) tag **1.17.1** (`8508e93691aa3c4f769ecc215ddc83ecf26e70b2`) is the `docs/guardrails` submodule. [pirlruc/github-scaffold](https://github.com/pirlruc/github-scaffold) tag **1.14.3** (`1fca8a3b79c10d38d5b39747d2363070a07503da`) is the `.github/scaffold` submodule. CI reads `docs/guardrails/ansible/profile.thresholds.yml` and fails closed when a key is missing. `docs/guardrail-deviations.yml` is empty.
+[pirlruc/guardrails](https://github.com/pirlruc/guardrails) tag **1.23.0** (`dbf920f7bdf22f763221895a05be995aa1bb6bc5`) is the `docs/guardrails` submodule. [pirlruc/github-scaffold](https://github.com/pirlruc/github-scaffold) tag **1.23.0** (`6147210a9d803e4d94833f325843cd50dc27fa9b`) is the `.github/scaffold` submodule. CI reads `docs/guardrails/ansible/profile.thresholds.yml` and fails closed when a key is missing. `docs/guardrail-deviations.yml` is empty.
 
 ```sh
 git submodule update --init --recursive

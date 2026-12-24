@@ -1,60 +1,62 @@
 #!/usr/bin/env bash
-# Host-first local parity for CI. Set RUN_MOLECULE=1 to execute all 6 Docker
-# Molecule scenarios locally.
+# Local parity for ci.yml (CI-008). The ops jobs run from the commit that ci.yml
+# pins, on the committed state. RUN_MOLECULE=1 also runs the Molecule scenarios,
+# three at a time. Set MOLECULE_JOBS to change that.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 if [[ ! -d .venv ]]; then
   python3 -m venv .venv
 fi
-.venv/bin/pip install -q --require-hashes -r requirements.txt
+.venv/bin/pip install -q --disable-pip-version-check --require-hashes -r requirements.txt
 export PATH="${PWD}/.venv/bin:${PATH}"
-ansible-galaxy collection install -r requirements.yml
+ansible-galaxy collection install -r requirements.yml >/dev/null
 
-sh scripts/check-submodule-pins.sh
-sh scripts/check-threshold-drift.sh
-.venv/bin/python scripts/lint-doc-links.py
-.venv/bin/python scripts/check-ansible-guardrails.py
-.venv/bin/yamllint .
-.venv/bin/ansible-lint
-.venv/bin/ansible-playbook --syntax-check playbooks/orchestrate.yml
-bash -n scripts/check-ci-local.sh
-
-if command -v shellcheck >/dev/null 2>&1; then
-  shellcheck .cursor/install.sh scripts/*.sh
-elif command -v docker >/dev/null 2>&1; then
-  docker run --rm -v "${PWD}:/work:ro" -w /work \
-    ghcr.io/pirlruc/ci-lint:6.20.0 shellcheck .cursor/install.sh scripts/*.sh
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "note: the ops jobs read HEAD. Uncommitted changes are not checked by them." >&2
 fi
 
-if command -v hadolint >/dev/null 2>&1; then
-  sh scripts/check-lint-thresholds.sh
-elif command -v docker >/dev/null 2>&1; then
-  docker run --rm -v "${PWD}:/work:ro" -w /work \
-    ghcr.io/pirlruc/ci-container:6.17.0 \
-    hadolint --failure-threshold info \
-      .devcontainer/Dockerfile \
-      molecule/ubuntu-accounts/Dockerfile \
-      molecule/ubuntu-docker/Dockerfile \
-      molecule/sles-accounts/Dockerfile \
-      molecule/sles-docker/Dockerfile \
-      molecule/ubuntu-docker-daemon/Dockerfile \
-      molecule/sles-docker-daemon/Dockerfile
-fi
+actionlint .github/workflows/*.yml
+python scripts/check-ansible-guardrails.py
+yamllint .
+ansible-lint
+ansible-playbook --syntax-check playbooks/orchestrate.yml
+sh scripts/check-lint-thresholds.sh
+
+# ansible runs below with Molecule in parallel, and thresholds ran above.
+sh scripts/run-ops-local.sh .github/workflows/ci.yml --skip ansible thresholds
+
+# These jobs use an image or a permission that this machine does not have. The
+# scanners run here from their own images, and CI runs the jobs themselves.
+gitleaks_image="ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:b109bc5f8f76a38196a3e413704fc5b9e3c32360bce4e4b603bd6f45b3721dbb"
+docker run --rm -v "${PWD}:/repo:ro" "${gitleaks_image}" detect --source /repo --redact --no-banner
+echo "CI only: devcontainer, scorecard, supply-chain, semgrep, codeql"
 
 if [[ "${RUN_MOLECULE:-0}" == "1" ]]; then
-  if [[ -z "${DOCKER_HOST:-}" ]] && command -v docker >/dev/null 2>&1; then
-    DOCKER_HOST="$(docker context inspect --format '{{.Endpoints.docker.Host}}' 2>/dev/null || true)"
+  if [[ -z "${DOCKER_HOST:-}" ]]; then
+    DOCKER_HOST="$(docker context inspect --format '{{.Endpoints.docker.Host}}')"
     export DOCKER_HOST
   fi
-  for scenario in \
-    ubuntu-accounts \
-    sles-accounts \
-    ubuntu-docker \
-    sles-docker \
-    ubuntu-docker-daemon \
-    sles-docker-daemon; do
-    echo "==> molecule test -s ${scenario}"
-    .venv/bin/molecule test -s "${scenario}"
+  logs="$(mktemp -d)"
+  trap 'rm -rf "${logs}"' EXIT
+  run_scenario() {
+    if molecule test -s "$1" >"${logs}/$1.log" 2>&1; then
+      echo "molecule $1: passed"
+    else
+      tail -n 60 "${logs}/$1.log"
+      echo "molecule $1: FAILED"
+      return 1
+    fi
+  }
+  pids=()
+  for scenario in ubuntu-accounts ubuntu-docker ubuntu-docker-daemon sles-accounts sles-docker sles-docker-daemon; do
+    while (($(jobs -rp | wc -l) >= ${MOLECULE_JOBS:-3})); do sleep 1; done
+    run_scenario "${scenario}" &
+    pids+=("$!")
   done
+  fail=0
+  for pid in "${pids[@]}"; do wait "${pid}" || fail=1; done
+  [[ "${fail}" -eq 0 ]]
+else
+  echo "Molecule skipped. Set RUN_MOLECULE=1 to run it."
 fi
