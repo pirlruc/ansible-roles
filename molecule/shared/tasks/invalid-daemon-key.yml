@@ -1,0 +1,31 @@
+---
+# dockerd rejects an unknown key. The role must keep the working file.
+- name: Refuse a key that dockerd does not know
+  block:
+    - name: Merge an unknown key
+      ansible.builtin.include_role:
+        name: docker_daemon
+      vars:
+        docker_daemon_manage_service: false
+        docker_daemon_required:
+          no-such-daemon-key: true
+    - name: Mark that the role wrote the key
+      ansible.builtin.set_fact:
+        shared_invalid_accepted: true
+  rescue:
+    - name: The refusal came from the write
+      ansible.builtin.assert:
+        that: ansible_failed_task.name == 'Merge the hardened daemon.json'
+
+- name: The role stopped
+  ansible.builtin.assert:
+    that: not (shared_invalid_accepted | default(false))
+
+- name: Read daemon.json after the refusal
+  ansible.builtin.slurp:
+    src: /etc/docker/daemon.json
+  register: shared_daemon_after
+
+- name: The working file is unchanged
+  ansible.builtin.assert:
+    that: "'no-such-daemon-key' not in (shared_daemon_after.content | b64decode)"

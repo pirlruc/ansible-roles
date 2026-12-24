@@ -6,7 +6,7 @@ dependency:
 driver:
   name: docker
 platforms:
-  - name: ubuntu-26.04
+  - name: ubuntu-26.04-accounts
     image: ubuntu-26.04-ansible-accounts
     pre_build_image: false
     dockerfile: Dockerfile

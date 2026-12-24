@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-24
+
+### Added
+
+- `docker_daemon` checks the merged file with `dockerd --validate` before it replaces `daemon.json`. `docker_daemon_binary` names the program.
+- `docker` pins the Ubuntu signing key by checksum and the SLES key by fingerprint (`docker_suse_repo_fingerprint`).
+- `users` accepts the lock values `!` and `*`.
+- CI calls `common-policy` and `common-suppression-diff`. `scheduled.yml` watches deviation dates and the end of life of ansible-core, Ubuntu, and SLES each week.
+
+### Changed
+
+- The handlers are `Restart Docker after a package change` and `Restart Docker after a daemon.json change`. Both roles named their handler `Restart docker`, so one replaced the other in a play that uses both.
+- `scripts/check-ci-local.sh` runs the CI jobs from the pinned commit with `scripts/run-ops-local.sh`, and Molecule three scenarios at a time. Each scenario has its own container name.
+- Pins are guardrails 1.23.0, github-scaffold 1.23.0, commondevops v6.33.0, and containerdevops 6.27.0.
+
+### Fixed
+
+- `docker_daemon` treated a `daemon.json` that it could not read as missing and replaced it. It stops now.
+- `docker` on transactional SLES imported the repository key into a read-only rpm database, and checked the Compose plugin before the reboot that makes it available. No scenario covers this path, because a container has no snapshots.
+- `permissions` rejects drop-in names that sudo skips, such as a name with a dot.
+
+### Security
+
+- `filelock` 4.6.1 and `wcmatch` 13.0.1 close 31 Dependabot alerts.
+
 ## [2.0.0] - 2026-12-18
 
 ### Breaking Changes

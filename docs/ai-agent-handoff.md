@@ -1,16 +1,16 @@
 # AI agent handoff — ansible-roles
 
-*Last updated: 2026-12-18 — Decoupled docker/docker_daemon (2.0.0), fixed group_membership/SLES/daemon.json bugs, refreshed Molecule/devcontainer pins, and bumped ops workflows to commondevops v6.20.1 and containerdevops 6.17.1.*
+*Last updated: 2026-12-24 — 2.1.0: fail-closed role input, pinned signing keys, guardrails 1.23.0, and one local script that runs the CI jobs from their pin.*
 
 ## Identity
 
 | Field | Value |
 |-------|-------|
 | Remote | https://github.com/pirlruc/ansible-roles (public) |
-| Guardrails | submodule `docs/guardrails` tag **1.17.1** → `8508e93691aa3c4f769ecc215ddc83ecf26e70b2` |
-| Scaffold | submodule `.github/scaffold` tag **1.14.3** → `1fca8a3b79c10d38d5b39747d2363070a07503da` |
-| commondevops pin | tag **v6.20.1** → `b42163fe5b4b922f545fb1811d0397ac1d70af08` |
-| containerdevops pin | tag **6.17.1** → `0932e93c135aff3a2fc90c358cd45a8cdbc13f4a` |
+| Guardrails | submodule `docs/guardrails` tag **1.23.0** → `dbf920f7bdf22f763221895a05be995aa1bb6bc5` |
+| Scaffold | submodule `.github/scaffold` tag **1.23.0** → `6147210a9d803e4d94833f325843cd50dc27fa9b` |
+| commondevops pin | tag **v6.33.0** → `f7932e71ccde0323e83423dc58a2633d8d1a6341` |
+| containerdevops pin | tag **6.27.0** → `ddad4e921bbc52089d9b18ca6f1886cf6a3065ef` |
 
 ## Delivery status
 
@@ -18,7 +18,8 @@
 |------|--------|
 | AR-ROLE-001 | Done |
 | AR-PIN-001 | Done. Synced |
-| AR-ROLE-002 | Done in the manifest. Sync after the pull request merges. |
+| AR-ROLE-002 | Done. Synced |
+| AR-ROLE-004 | Done in 2.1.0. Fail-closed input and pinned keys |
 | AR-CI-001 | Done. Synced |
 | AR-ROLE-003 | Done. Role `git_core` |
 | AR-CI-002 | Done. Public `workflow_call` plus a token-free Ansible job |
@@ -29,24 +30,14 @@
 
 ```sh
 git submodule update --init --recursive
-pip install --require-hashes -r requirements.txt
-ansible-galaxy collection install -r requirements.yml
-sh scripts/check-submodule-pins.sh
-sh scripts/install-lint-tools.sh
-export PATH="${HOME}/.local/bin:${PATH}"
-shellcheck .cursor/install.sh scripts/*.sh
-actionlint
-python3 scripts/lint-doc-links.py
-python3 scripts/check-ansible-guardrails.py
-sh scripts/check-lint-thresholds.sh
-yamllint .
-ansible-lint
-ansible-playbook --syntax-check playbooks/orchestrate.yml
-molecule test -s ubuntu-docker-daemon
-molecule test -s sles-docker-daemon
+bash scripts/check-ci-local.sh                  # lint and the CI jobs that can run here
+RUN_MOLECULE=1 bash scripts/check-ci-local.sh   # also the six scenarios, three at a time
 ```
 
-`scripts/lint-doc-links.py` is vendored from methodologies **1.7.0**
+`scripts/run-ops-local.sh` runs the commondevops jobs of `ci.yml` from the commit that
+`ci.yml` pins. It reads HEAD, so commit first. It prints the jobs that only CI can run.
+
+`scripts/lint-doc-links.py` is vendored from methodologies **1.19.0**
 `common/scripts/lint-doc-links.py`. Issue sync validate (no writes):
 
 ```sh
@@ -77,9 +68,7 @@ python3 .github/scaffold/scripts/issues-sync.py --yaml docs/issues.yml --validat
   the notice is "The ansible-roles authors". `SECURITY.md` points at
   https://github.com/pirlruc/ansible-roles/security/advisories/new and says
   not to open a public issue for a secret. Private vulnerability reporting
-  is still `enabled: false` (`GET /repos/pirlruc/ansible-roles/private-vulnerability-reporting`).
-  Turning it on is repository administration and was not done here, so that
-  URL does not accept reports until a maintainer enables it (DOC-PUB-002).
+  is enabled (SC-POL-001).
 - **Dependabot docker.** The docker `updates` entry does not set `registries`.
   `github-private` stays on `github-actions` and `gitsubmodule` only.
   Run `43750652078` (2026-11-15, update job `1705989109`) still failed.
@@ -97,6 +86,11 @@ python3 .github/scaffold/scripts/issues-sync.py --yaml docs/issues.yml --validat
 - **SLES hadolint.** Molecule Dockerfiles pin `python3`, `shadow`, and `sudo`
   to the SLE-BCI 16.0 x86_64 product repo versions for base digest
   `sha256:60c29bd0b778`. Refresh those pins when the base digest changes.
+- **`uses:` on one line.** `run-ops-local.sh` finds the pin with `sed`, so a folded
+  `uses: >-` hides it.
+- **Names with `key` and a hex value.** gitleaks reads them as a secret, also in branch
+  history. The SLES key fingerprint is `docker_suse_repo_fingerprint` for that reason.
+- **Transactional SLES.** No scenario covers `docker_use_transactional_update`.
 - **Molecule.** Needs a Docker daemon. `.cursor/install.sh` does not install one.
   Cloud Agents run the lint gates, not Molecule.
 - **Global git insteadOf.** This environment rewrites `https://github.com/` to
@@ -105,17 +99,11 @@ python3 .github/scaffold/scripts/issues-sync.py --yaml docs/issues.yml --validat
 
 ## Suggested next work
 
-1. Add `GUARDRAILS_READ_TOKEN` on this repository if the thresholds job is red.
-2. Dependabot docker still reports `private_source_authentication_failure`
+1. Dependabot docker still reports `private_source_authentication_failure`
    for `registry.suse.com` (run `43750652078`). The docker entry does not
    attach `registries`. The grouped job still carries the git credential.
    Do not attach `github-private` to docker.
-3. Tags `1.1.0` (`5e0263eb`) and `1.1.1` (`f5b8994`) exist on the
-   remote, and both GitHub Releases are published. Do not create either
-   tag again. `release.yml` pins commondevops `v6.12.0` (`ff65e7ef`).
-4. Enable private vulnerability reporting so the `SECURITY.md` URL accepts
-   reports. That is a repository setting.
-5. Galaxy metadata stays `all` because ansible-lint `schema[meta]` has no
+2. Galaxy metadata stays `all` because ansible-lint `schema[meta]` has no
    Ubuntu 26.04 entry. The tasks assert the release.
    Pin bumps filed as
    [commondevops#158](https://github.com/pirlruc/commondevops/issues/158)
@@ -129,6 +117,8 @@ python3 .github/scaffold/scripts/issues-sync.py --yaml docs/issues.yml --validat
 
 ## Recent history
 
+- 2026-12-24: 2.1.0. See the changelog. #59 was superseded: its lock dropped the
+  platform markers, because Dependabot does not compile with `--universal`.
 - 2026-11-25: Annotated tag `1.1.1` is on `f5b8994` and the GitHub
   Release is published. It covers the license, hashed pip install, and
   the actions CodeQL workflow.

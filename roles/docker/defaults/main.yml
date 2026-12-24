@@ -5,3 +5,6 @@ docker_verify_cli: true
 docker_use_transactional_update: false
 docker_suse_baseurl: https://download.opensuse.org/repositories/Virtualization:/containers/16.0/
 docker_suse_gpgkey: https://download.opensuse.org/repositories/Virtualization:/containers/16.0/repodata/repomd.xml.key
+# Fingerprint of the Virtualization OBS key. A renewed key keeps it.
+docker_suse_repo_fingerprint: 55A0B34D49501BB7CA474F5AA193FBB572174FC2
+docker_suse_gpgkey_path: /etc/zypp/virtualization-containers.key

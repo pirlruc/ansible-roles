@@ -108,8 +108,10 @@ def main() -> int:
                 return 1
             scenario_data = yaml.safe_load(molecule_file.read_text())
             names = [item.get("name") for item in scenario_data.get("platforms", [])]
-            if platform not in names:
-                print(f"{scenario} platform name must be {platform}, found {names}", file=sys.stderr)
+            # The scenario is part of the name, so scenarios can run at the same time.
+            expected = f"{platform}-{scenario.split('-', 1)[1]}"
+            if names != [expected]:
+                print(f"{scenario} platform name must be {expected}, found {names}", file=sys.stderr)
                 return 1
             sequence = scenario_data.get("scenario", {}).get("test_sequence", [])
             converges = sequence.count("converge") + sequence.count("idempotence")

@@ -1,0 +1,39 @@
+---
+# Negative cases of the users and permissions roles. Both account scenarios run them.
+- name: Lock an account with a value that is not a hash
+  ansible.builtin.include_role:
+    name: users
+  vars:
+    users_accounts:
+      - name: lockeduser
+        password: "{{ shared_lock_value }}"
+  loop: ["!", "*"]
+  loop_control:
+    loop_var: shared_lock_value
+
+- name: Refuse a plaintext password
+  block:
+    - name: Create an account with a plaintext password
+      ansible.builtin.include_role:
+        name: users
+      vars:
+        users_accounts:
+          - name: plainuser
+            password: "{{ 'not' ~ '-a-hash' }}"
+    - name: Mark that the role accepted the plaintext password
+      ansible.builtin.set_fact:
+        shared_plaintext_accepted: true
+  rescue:
+    - name: The refusal came from the assertion
+      ansible.builtin.assert:
+        that: ansible_failed_task.name == 'Reject plaintext passwords'
+
+- name: The role stopped before the account was created
+  ansible.builtin.assert:
+    that: not (shared_plaintext_accepted | default(false))
+
+- name: Refuse drop-in names that sudo skips
+  ansible.builtin.include_tasks: reject-sudoers-name.yml
+  loop: [ops.admin, "ops~", ../escape]
+  loop_control:
+    loop_var: shared_sudoers_name

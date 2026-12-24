@@ -1,47 +1,110 @@
-<!-- Generated from .cursor/rules by scripts/render-agent-instructions.py. Edit the .mdc files, then re-run that script. -->
+<!-- Generated from .cursor/ by scripts/render-agent-instructions.py. Edit the source under .cursor/, then re-run that script. -->
 
 # Agent instructions
 
-Cursor applies `.cursor/rules/*.mdc` (`alwaysApply` and `globs`). This file is
-that always-on contract for every other agent that reads AGENTS.md
-(https://agents.md/). If both are already in context, follow the rules once.
-Edit the `.mdc` files and re-run `scripts/render-agent-instructions.py`.
+`.cursor/rules/*.mdc` is the source of truth. This file is its always-on
+projection for every agent that reads AGENTS.md (https://agents.md/): Cursor,
+Claude Code through CLAUDE.md, Antigravity, and Codex. If both are in context,
+follow the rules once. Edit the `.mdc` files and re-run
+`scripts/render-agent-instructions.py`.
 
-## File-scoped skills
+## Where each tool finds the rest
 
-Glob-scoped rules are indexed in [SKILLS.md](SKILLS.md). Each skill's
-instructions are in `.agents/skills/<name>/SKILL.md`
-(https://agentskills.io/specification). Cursor sets
-`disable-model-invocation` because the matching `.mdc` glob already attaches
-the same text. Other agents apply a skill when its description matches.
+| Item | Cursor | Claude Code | Antigravity |
+|------|--------|-------------|-------------|
+| Glob-scoped rules | `.cursor/rules/*.mdc` | `.claude/rules/*.md` | `.agents/skills/<name>/` |
+| Workflow skills | `.cursor/skills/` | `.claude/skills/` | `.cursor/skills/` via `skills.json` |
+| Roles | `.cursor/agents/` | `.claude/agents/` | `role-*` skills in the plugin |
+| MCP servers | `.cursor/mcp.json` | `.mcp.json` | the plugin's `mcp_config.json` |
 
+The Antigravity plugin is `.agents/plugins/scaffold/` and `skills.json` is in `.agents/`.
+Only the Cursor column is edited by hand. `.agents/skills` keeps
+`disable-model-invocation` because Cursor already attaches that text by glob;
+Antigravity ignores the field. Glob-scoped rules are indexed in
+[SKILLS.md](SKILLS.md) (https://agentskills.io/specification).
+
+- [public-docs-hygiene](.agents/skills/public-docs-hygiene/SKILL.md)
+- [continuous-improvement](.agents/skills/continuous-improvement/SKILL.md)
 - [python-quality-gates](.agents/skills/python-quality-gates/SKILL.md)
 - [container-images](.agents/skills/container-images/SKILL.md)
 - [dependency-updates](.agents/skills/dependency-updates/SKILL.md)
 - [supply-chain-artifacts](.agents/skills/supply-chain-artifacts/SKILL.md)
 - [release-publish](.agents/skills/release-publish/SKILL.md)
+- [android-quality-gates](.agents/skills/android-quality-gates/SKILL.md)
+- [ansible-roles](.agents/skills/ansible-roles/SKILL.md)
+- [compose-ui](.agents/skills/compose-ui/SKILL.md)
+- [cpp-quality-gates](.agents/skills/cpp-quality-gates/SKILL.md)
+- [java-quality-gates](.agents/skills/java-quality-gates/SKILL.md)
+- [jni-native](.agents/skills/jni-native/SKILL.md)
+- [kotlin-quality-gates](.agents/skills/kotlin-quality-gates/SKILL.md)
+- [lean-proofs](.agents/skills/lean-proofs/SKILL.md)
+- [mcp-quality-gates](.agents/skills/mcp-quality-gates/SKILL.md)
+- [node-quality-gates](.agents/skills/node-quality-gates/SKILL.md)
+- [opentofu-iac](.agents/skills/opentofu-iac/SKILL.md)
+- [protobuf-quality-gates](.agents/skills/protobuf-quality-gates/SKILL.md)
+- [rust-quality-gates](.agents/skills/rust-quality-gates/SKILL.md)
+- [shell-quality-gates](.agents/skills/shell-quality-gates/SKILL.md)
+- [sops-secrets](.agents/skills/sops-secrets/SKILL.md)
+- [swift-ios-remote](.agents/skills/swift-ios-remote/SKILL.md)
+- [workflow-authoring](.agents/skills/workflow-authoring/SKILL.md)
+
+Hand-authored workflow skills in `.cursor/skills/`:
+- [show-me-your-work](.cursor/skills/show-me-your-work/SKILL.md)
+- [verified-delivery](.cursor/skills/verified-delivery/SKILL.md)
+- [verify-iac](.cursor/skills/verify-iac/SKILL.md)
+
+## Subagent roles
+
+Source: `.cursor/agents/`. Claude Code runs the generated `.claude/agents/`. Antigravity has no subagents: load the `role-<name>` skill from the `scaffold` plugin. `.cursor/agent-models.yml` sets the model per tool (`<role>`, `claude.<role>`, `antigravity.<role>`); a missing entry is `inherit`.
+
+- `architect`
+- `architect-critical`
+- `escalation`
+- `infra-engineer`
+- `verifier`
 
 ## Always-on rules
 
+# Execution discipline
+
+1. Change one repository. A sibling checkout stays read-only unless the task names it.
+2. Route the work to a role. A high-blast-radius trigger (FFI or memory layout, a Lean spec, an infrastructure state migration, a public API or ABI, concurrency, auth) goes to `architect-critical`. Other design goes to `architect`, which hands off on the first trigger.
+3. C, C++, CMake, Rust, Lean, and JNI native code go to `systems-cv-engineer`. Screens, themes, SwiftUI views, CSS, and TSX go to `ui-designer`. Other Python, Kotlin, TypeScript, and Swift go to `app-engineer`. OpenTofu, Ansible, Dockerfiles, shell, and workflows go to `infra-engineer`.
+4. Start the role the way the tool allows. Cursor starts `.cursor/agents/<role>`. Claude Code starts the `.claude/agents/<role>` subagent. Antigravity has no subagents: load the `role-<role>` skill, or open a second agent with it. A tool that cannot start a role does the role inline and says which role it is acting as.
+5. Plan, then route, then implement, then verify. Work is not done until real checks have passed and their output is pasted. The `verifier` role runs them where the tool can start it; otherwise the implementer runs them and pastes the output.
+6. Do not silence a failure. A new suppression, a skipped test, `sorry`, an empty catch, or a lowered gate does not pass. A cited deviation is the only exception (CI-067).
+7. After two failed attempts at the same error, hand the diagnosis to the `escalation` role, or stop and name the parent model to switch to. A rule file cannot change that model.
+
+---
+
 # Agent workflow guardrails
+
+## No approval needed
+
+- Web search and fetch
+- Reading the repo, running tools already on PATH, project-local environments, builds, and tests — see [build-test-environments.mdc](.cursor/rules/build-test-environments.mdc)
+- Commits on a feature branch, using [Conventional Commits](.cursor/rules/conventional-commits.mdc), including submodule pointer bumps
+- Annotated tag creation for a release
+- Creating, switching, and deleting `feature-*` branches, locally and on the remote
+- Non-force pushes to feature branches
+- Pull request creation, closing, and merging. Merge only when the required checks are green
+- `gh release create` for a release that already has its annotated tag. The notes follow [public-docs-hygiene.mdc](.cursor/rules/public-docs-hygiene.mdc)
+- Issue create, update, and close through `issues-sync.py`: run `--dry-run` first and show its output, then sync. `gh issue edit`, `gh issue comment`, and `gh issue close` with an explanatory comment are also allowed
 
 ## Never without explicit approval
 
 | Action | Examples |
 |--------|----------|
 | Installing on the system OS | `apt-get install`, `brew install`, `pip install` / `pip install --user` into system Python, `npm i -g`, SDK/toolchain installers, `vcpkg install` outside the manifest |
-| Writing to git history | `git commit`, `git tag`, `git merge`, `git rebase`, `git cherry-pick`, submodule pointer bumps |
-| Creating or moving refs | `git branch`, `git checkout -b`, `git switch -c`, branch deletion (local or remote) |
-| Publishing | `git push`, `gh pr create`, `gh pr merge`, `gh release create`, creating issues via `issues-sync.py` |
+| Pushing to the default branch | `git push origin main` |
+| Rewriting pushed history | `git push --force`, `git reset --hard` of pushed commits, amending a pushed commit |
+| Moving or deleting releases | Deleting or moving an existing tag or GitHub Release |
+| Deleting other branches | Deleting a branch whose name does not start with `feature-`, locally or on the remote |
+| Repository administration | Visibility, secrets, branch protection, rulesets, and other repo settings |
+| Lowering a guardrail gate | See [guardrails-compliance.mdc](.cursor/rules/guardrails-compliance.mdc). Engineering Lead approval still applies |
 
-### No approval needed
-
-Using tools already on PATH; project-local environments (`uv sync`, `pip install` into `.venv`, `npm ci` in the
-repo); configuring/building into repo build directories; running tests; pulling/running Docker images.
-See [build-test-environments.mdc](.cursor/rules/build-test-environments.mdc).
-
-When a task requires any gated action above, stop and ask, stating exactly what will be run.
-Approval is per action, not per session: a prior "yes" to a commit is not a "yes" to push.
+When a task requires a gated action above, stop and ask, stating exactly what will be run.
+Approval is per action, not per session.
 
 ## Branch naming
 
@@ -63,7 +126,7 @@ Create branches as `feature-<purpose>`, lowercase, hyphen-separated:
 
 # Conventional Commits
 
-When the user asks for a commit (or you commit with explicit approval), use [Conventional Commits](https://www.conventionalcommits.org/):
+When creating a commit, use [Conventional Commits](https://www.conventionalcommits.org/):
 
 ```
 <type>(<scope>): <subject>
@@ -76,7 +139,7 @@ When the user asks for a commit (or you commit with explicit approval), use [Con
 ## Format rules
 
 - **Subject:** imperative mood, lowercase, no trailing period, ~72 chars max
-- **Scope:** optional but recommended — module, library folder, or area (e.g. `traits`, `drawer`, `ci`, `docs`)
+- **Scope:** optional but recommended — module, library folder, or area (e.g. `api`, `layout`, `ci`, `docs`)
 - **Body:** explain *why*, not *what*; wrap at ~72 chars
 - **Breaking changes:** `feat!:` or footer `BREAKING CHANGE: <description>`
 
@@ -98,7 +161,7 @@ When the user asks for a commit (or you commit with explicit approval), use [Con
 ## Examples
 
 ```
-feat(traits): add is_detected_v concept alias
+feat(api): add is_detected_v concept alias
 
 fix(ci): restore blocking flag on cpp-docs workflow
 
@@ -106,14 +169,14 @@ docs(issues): document github-scaffold sync in issues-index
 
 chore(scaffold): sync epic template Y-statement section
 
-refactor(drawer): simplify page element layout validation
+refactor(layout): simplify page element layout validation
 
 test(flow): cover typed graph cycle detection
 ```
 
 ## Scope guardrails
 
-Approval for commits, pushes, and OS installs lives in
+Which git actions need approval lives in
 [agent-workflow.mdc](.cursor/rules/agent-workflow.mdc). Do not amend, force-push, or skip
 hooks unless the user requests it. Match the consuming repo's existing commit
 message style when in doubt.
@@ -213,10 +276,11 @@ build-host/       # host-native
 
 ## Reference implementation
 
-[heimdall](https://github.com/pirlruc/heimdall) runs host PATH plus project-local virtualenvs first and fills the
-remaining gaps in Docker via
-[`scripts/check-ci-docker.sh`](https://github.com/pirlruc/heimdall/blob/main/scripts/check-ci-docker.sh), with a
-per-tool host-vs-Docker resolution table. Mirror that structure when adding container runners to a repo.
+A consumer runs host PATH plus a project-local virtualenv first and fills the remaining gaps in Docker via `scripts/check-ci-docker.sh`, with a per-tool host-versus-Docker table. Mirror that structure when adding container runners to a repo.
+
+## Local CI before push
+
+GitHub Actions is the merge gate, not the first place a change is tested. Run the repository local parity script (`scripts/check-ci-local.sh` or `common/scripts/check-ci-local.sh`) and fix failures before `git push`. Docker runs only the tools that script queues. Push one pull request when the local run is green.
 
 ## Related
 
@@ -248,7 +312,7 @@ links that should always track the tip.
 | `../../guardrails/cpp/guardrails.md` | Assumes a shared parent directory |
 | `/home/<user>/Developer/...` | Machine-specific absolute path |
 | `documentation/guardrails/...` from another repo | Assumes a monorepo that does not exist |
-| A library folder name as a path root (`traits/docs/issues.yml`) | Assumes the old monorepo layout |
+| A library folder name as a path root (`some-lib/docs/issues.yml`) | Assumes the old monorepo layout |
 
 ## Scope
 
@@ -270,7 +334,7 @@ Scripts that need the consuming repo root derive it from `git rev-parse --show-t
 
 ## Related
 
-- Approval gates for submodule pointer bumps: [agent-workflow.mdc](.cursor/rules/agent-workflow.mdc)
+- Submodule pointer bumps: [agent-workflow.mdc](.cursor/rules/agent-workflow.mdc)
 - Guardrails submodule pinning: [guardrails-compliance.mdc](.cursor/rules/guardrails-compliance.mdc)
 
 ---
@@ -324,7 +388,7 @@ issue text by hand.
 
 Field definitions: [guardrails deviation rule](https://github.com/pirlruc/guardrails#deviation-rule).
 Process and approval flow:
-[guardrail-compliance.md](https://github.com/pirlruc/methodologies/blob/1.6.0/github-issue-adr/docs/process/guardrail-compliance.md).
+[guardrail-compliance.md](https://github.com/pirlruc/methodologies/blob/1.19.0/github-issue-adr/docs/process/guardrail-compliance.md).
 
 ## Related
 
@@ -335,7 +399,7 @@ Process and approval flow:
 
 # github-issue-adr methodology
 
-[github-issue-adr](https://github.com/pirlruc/methodologies/tree/1.6.0/github-issue-adr) is the methodology for every
+[github-issue-adr](https://github.com/pirlruc/methodologies/tree/1.19.0/github-issue-adr) is the methodology for every
 repo carrying this scaffold. Do not introduce a second decision-record format alongside it.
 
 ## Core model
@@ -367,8 +431,8 @@ issue that the manifest should own — the two drift immediately.
 python3 .github/scaffold/scripts/issues-sync.py --repo pirlruc/<repo> --yaml docs/issues.yml --dry-run
 ```
 
-Creating issues is a publishing action and needs approval — see [agent-workflow.mdc](.cursor/rules/agent-workflow.mdc). Run
-`--dry-run` first and show the result.
+Sync issues with `issues-sync.py`. Run `--dry-run` first and show the result, then sync.
+See [agent-workflow.mdc](.cursor/rules/agent-workflow.mdc). `status: rejected` requires `resolution`.
 
 Schema: [`docs/issues-schema.md`](https://github.com/pirlruc/github-scaffold/blob/main/docs/issues-schema.md).
 
@@ -380,60 +444,10 @@ Schema: [`docs/issues-schema.md`](https://github.com/pirlruc/github-scaffold/blo
 
 ---
 
-# Continuous-improvement prompt maintenance
+# Infra archetype
 
-Applies only when `docs/continuous-improvement.md` exists in this
-repo. Inert elsewhere. That file is the prompt pasted into the repository's GitHub Agents → Automations
-configuration for the **ai-reviewer** cloud-agent run.
+This file is seeded once and then owned by the repository. The scaffold does not overwrite it.
 
-## When to update
-
-Refresh the prompt in the same session if any of the following change:
-
-| Trigger | Example |
-|---------|---------|
-| Surface the prompt reviews | Scripts, templates, Cursor rules, agent instructions, language packs, process docs, reusable workflows, CI toolchain Dockerfiles |
-| Pin or schema drift | Methodology/guardrails pin bump; `docs/issues-schema.md`; label vocabulary |
-| Automation contract | Output shape, tool allowlist, or trigger assumptions |
-
-Skip updates for read-only questions with no impact on those surfaces.
-
-## Anti-staleness (load-bearing)
-
-The prompt **must not** carry a file-by-file inventory, version pin, Guardrail ID count, or commit SHA that
-duplicates the repo. Name **surfaces** (what each area is for); tell the agent to derive filenames, pin
-values, and counts from the checkout at run time. Baked-in trees and numbered path inventories are how
-the previous prompts rotted.
-
-## Required section skeleton
-
-Keep these sections, in order, across every repo that carries the file:
-
-1. **Role** — reviewer identity and least-friction goal
-2. **Automation context** — single-repo scope; cite companions by URL only; no sibling checkouts
-3. **Task** — ordered steps; start with inventory + idempotency; end with PR or no-op.
-   The Task (or an early review step it calls) **must** instruct the agent to identify
-   **improvements, bugs, and design flaws** in this repository's current code, scripts,
-   templates, and docs — not only process/docs hygiene. That review scope belongs in the
-   **prompt**, not in this Cursor rule.
-4. **Output contract** — `docs/issues.yml` entries via PR; never create issues directly
-5. **Surfaces** — short role table, not a file tree
-6. **Non-negotiable constraints** — flag removals as **requires user decision**
-7. **Automation configuration** — suggested trigger, required tools, no secrets in the prompt
-
-## Output contract
-
-- Propose new work as entries appended to `docs/issues.yml` in a pull request.
-- Never `gh issue create` (or equivalent) from the automation — that bypasses the authored-manifest
-  contract and the publishing approval gate.
-- The `ai-reviewer` label is applied by `issues-sync.py` after a human merges and syncs; provenance in
-  the prompt uses epic id prefixes (`GS-`, `GR-`, `MTH-`, …) and the PR description.
-- Schema: [`docs/issues-schema.md`](https://github.com/pirlruc/github-scaffold/blob/main/docs/issues-schema.md).
-
-## Related
-
-- Issue methodology: [github-issue-adr](https://github.com/pirlruc/github-scaffold/blob/main/.cursor/rules/github-issue-adr.mdc)
-- Approval gates: [agent-workflow](https://github.com/pirlruc/github-scaffold/blob/main/.cursor/rules/agent-workflow.mdc)
-- Handoff hygiene: [ai-agent-handoff](https://github.com/pirlruc/github-scaffold/blob/main/.cursor/rules/ai-agent-handoff.mdc)
+A rename uses a `moved` block (TOFU-TEST-004). A play is reviewed with `--check --diff` before it mutates (ANSIBLE-TEST-003).
 
 ---

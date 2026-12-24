@@ -33,3 +33,11 @@ argument_specs:
         type: str
         required: false
         description: GPG key for the SLES container repository.
+      docker_suse_repo_fingerprint:
+        type: str
+        required: false
+        description: Fingerprint that the SLES repository key must have.
+      docker_suse_gpgkey_path:
+        type: str
+        required: false
+        description: Where transactional SLES keeps the key that it imports into the new snapshot.

@@ -6,7 +6,7 @@ dependency:
 driver:
   name: docker
 platforms:
-  - name: sles-16
+  - name: sles-16-accounts
     image: sles-16-ansible-accounts
     pre_build_image: false
     dockerfile: Dockerfile

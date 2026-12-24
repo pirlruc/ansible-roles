@@ -7,7 +7,7 @@ Installs Docker Engine and Compose v2.
 
 The role does not create users and does not add anyone to the `docker` group. The engine package creates that group. `playbooks/orchestrate.yml` can call `group_membership` afterwards.
 
-Set `docker_use_transactional_update: true` on transactional SLES so packages land in a new snapshot. The service starts on the next boot in that mode.
+Set `docker_use_transactional_update: true` on transactional SLES so packages land in a new snapshot. Reboot and run the role again: the second run starts the service and checks the Compose plugin. The transactional path has no Molecule scenario, because a container has no snapshots.
 
 ## Dependencies
 
@@ -23,6 +23,8 @@ None. SLES package installs use `community.general.zypper` from `requirements.ym
 | `docker_use_transactional_update` | `false` | Use `transactional-update pkg install` on SLES. |
 | `docker_suse_baseurl` | OBS 16.0 URL | SLES repository base. |
 | `docker_suse_gpgkey` | OBS 16.0 key | SLES repository key. |
+| `docker_suse_repo_fingerprint` | `55A0…4FC2` | The role stops when the SLES key has another fingerprint. The Ubuntu key is pinned by checksum. |
+| `docker_suse_gpgkey_path` | `/etc/zypp/virtualization-containers.key` | Key file on transactional SLES. |
 
 ## Example
 

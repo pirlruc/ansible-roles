@@ -1,3 +1,4 @@
+docker_daemon_binary: /usr/bin/dockerd
 docker_daemon_required:
   live-restore: true
   no-new-privileges: true

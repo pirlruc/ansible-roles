@@ -7,6 +7,12 @@ argument_specs:
         type: bool
         required: false
         description: Restart Docker after a daemon.json change. Set false when Docker is not installed.
+      docker_daemon_binary:
+        type: str
+        required: false
+        default: /usr/bin/dockerd
+        description: >-
+          dockerd path. When it exists, dockerd --validate checks the merged file before it replaces daemon.json.
       docker_daemon_required:
         type: dict
         required: false

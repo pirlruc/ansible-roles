@@ -38,7 +38,7 @@ argument_specs:
           password:
             type: str
             required: false
-            description: Password hash only. Plaintext is rejected.
+            description: Password hash, or ! or * to lock the password. Plaintext is rejected.
           system:
             type: bool
             required: false

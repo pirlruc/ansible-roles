@@ -40,7 +40,7 @@ argument_specs:
           name:
             type: str
             required: true
-            description: Filename under /etc/sudoers.d.
+            description: Filename under /etc/sudoers.d. Letters, digits, _ and -.
           user:
             type: str
             required: true

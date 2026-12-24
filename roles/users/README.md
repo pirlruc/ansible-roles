@@ -16,7 +16,7 @@ None. `meta/main.yml` sets `dependencies: []`.
 |------|---------|-------------|
 | `users_accounts` | `[]` | List of accounts. See `meta/argument_specs.yml`. |
 
-`password`, when set, must be a hash (`$6$...`, `$y$...`). Plaintext fails the role.
+`password`, when set, must be a hash (`$6$...`, `$y$...`) or a lock value (`!`, `*`, or `!` before a hash). Plaintext fails the role.
 
 ## Example
 
