@@ -50,3 +50,6 @@
     - name: Ubuntu installed the git provider of git-core
       ansible.builtin.command: dpkg-query -W git
       changed_when: false
+
+    - name: The roles refuse unsafe input
+      ansible.builtin.include_tasks: ../shared/tasks/reject-accounts.yml

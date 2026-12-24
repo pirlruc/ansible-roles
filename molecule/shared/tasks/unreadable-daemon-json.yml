@@ -1,0 +1,30 @@
+---
+# A daemon.json that cannot be read must stop the role. The role must not replace it.
+- name: Put a directory where daemon.json belongs
+  ansible.builtin.shell:
+    cmd: mv /etc/docker/daemon.json /etc/docker/daemon.json.saved && mkdir /etc/docker/daemon.json
+  changed_when: true
+
+- name: Refuse a daemon.json that cannot be read
+  block:
+    - name: Merge into the unreadable path
+      ansible.builtin.include_role:
+        name: docker_daemon
+      vars:
+        docker_daemon_manage_service: false
+    - name: Mark that the role went on
+      ansible.builtin.set_fact:
+        shared_unreadable_accepted: true
+  rescue:
+    - name: The read failed, not a later task
+      ansible.builtin.assert:
+        that: ansible_failed_task.name == 'Read the current daemon.json'
+  always:
+    - name: Restore daemon.json
+      ansible.builtin.shell:
+        cmd: rm -rf /etc/docker/daemon.json && mv /etc/docker/daemon.json.saved /etc/docker/daemon.json
+      changed_when: true
+
+- name: The role stopped
+  ansible.builtin.assert:
+    that: not (shared_unreadable_accepted | default(false))

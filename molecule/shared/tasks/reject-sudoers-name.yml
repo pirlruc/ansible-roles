@@ -1,0 +1,23 @@
+---
+- name: Try the drop-in name
+  block:
+    - name: Install the drop-in
+      ansible.builtin.include_role:
+        name: permissions
+      vars:
+        permissions_sudoers:
+          - name: "{{ shared_sudoers_name }}"
+            user: roleuser
+            commands: [/usr/bin/true]
+    - name: Mark that the role accepted the name
+      ansible.builtin.set_fact:
+        shared_sudoers_accepted: true
+  rescue:
+    - name: The refusal came from the assertion
+      ansible.builtin.assert:
+        that: ansible_failed_task.name == 'Reject drop-in names that sudo skips'
+
+- name: The role refused the name
+  ansible.builtin.assert:
+    that: not (shared_sudoers_accepted | default(false))
+    fail_msg: "permissions accepted {{ shared_sudoers_name }}, which sudo ignores"

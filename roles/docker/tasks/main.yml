@@ -62,6 +62,7 @@
       ansible.builtin.get_url:
         url: "{{ docker_apt_key_url }}"
         dest: /etc/apt/keyrings/docker.asc
+        checksum: "{{ docker_apt_key_checksum }}"
         owner: root
         group: root
         mode: "0644"
@@ -79,7 +80,7 @@
         name: "{{ docker_packages }}"
         state: present
         update_cache: true
-      notify: Restart docker
+      notify: Restart Docker after a package change
 
 - name: Install Docker from the SLES container repository
   when: ansible_facts['distribution'] == 'SLES'
@@ -95,7 +96,9 @@
     - name: Import the container repository key
       ansible.builtin.rpm_key:
         key: "{{ docker_suse_gpgkey }}"
+        fingerprint: "{{ docker_suse_repo_fingerprint }}"
         state: present
+      when: not docker_use_transactional_update | bool
 
     - name: Check installed Docker packages on transactional SLES
       ansible.builtin.command:
@@ -105,13 +108,45 @@
       changed_when: false
       when: docker_use_transactional_update | bool
 
+    # The rpm database is read-only on the running system, so the key is imported
+    # inside the new snapshot. rpm cannot check a fingerprint, so gpg does it first.
     - name: Install Docker with transactional-update
-      ansible.builtin.command:
-        argv: "{{ ['transactional-update', 'pkg', 'install', '--non-interactive'] + docker_packages }}"
       when:
         - docker_use_transactional_update | bool
         - docker_sles_rpm_check.rc != 0
-      changed_when: true
+      block:
+        - name: Download the container repository key
+          ansible.builtin.get_url:
+            url: "{{ docker_suse_gpgkey }}"
+            dest: "{{ docker_suse_gpgkey_path }}"
+            owner: root
+            group: root
+            mode: "0644"
+            force: true
+
+        - name: Read the key fingerprint
+          ansible.builtin.command:
+            argv: [gpg, --show-keys, --with-colons, "{{ docker_suse_gpgkey_path }}"]
+          register: docker_suse_key_show
+          changed_when: false
+
+        - name: Require the pinned key
+          ansible.builtin.assert:
+            that: >-
+              docker_suse_key_show.stdout_lines | select('match', '^fpr:')
+              | map('split', ':') | map(attribute=9) | list == [docker_suse_repo_fingerprint]
+            fail_msg: The container repository key does not have the pinned fingerprint.
+
+        - name: Import the key in a new snapshot
+          ansible.builtin.command:
+            argv: [transactional-update, --non-interactive, run, rpm, --import, "{{ docker_suse_gpgkey_path }}"]
+          changed_when: true
+
+        - name: Install the packages in the same snapshot
+          ansible.builtin.command:
+            argv: >-
+              {{ ['transactional-update', '--non-interactive', '--continue', 'pkg', 'install'] + docker_packages }}
+          changed_when: true
 
     - name: Install Docker packages
       community.general.zypper:
@@ -119,12 +154,23 @@
         state: present
         update_cache: true
       when: not docker_use_transactional_update | bool
-      notify: Restart docker
+      notify: Restart Docker after a package change
 
 - name: Detect systemd
   ansible.builtin.stat:
     path: /run/systemd/system
   register: docker_systemd
+
+# Packages in a new transactional snapshot are not on the running system before a reboot.
+- name: Record whether Docker waits for a reboot
+  ansible.builtin.set_fact:
+    docker_reboot_required: >-
+      {{ (docker_use_transactional_update | bool) and (docker_sles_rpm_check.rc | default(0)) != 0 }}
+
+- name: Report the pending reboot
+  ansible.builtin.debug:
+    msg: Docker is in a new snapshot. Reboot, then run this role again to start and check it.
+  when: docker_reboot_required
 
 - name: Enable and start Docker
   ansible.builtin.service:
@@ -133,11 +179,13 @@
     enabled: true
   when:
     - docker_manage_service | bool
-    - not docker_use_transactional_update | bool
+    - not docker_reboot_required
     - docker_systemd.stat.exists
 
 - name: Verify the Compose plugin
   ansible.builtin.command:
     argv: [docker, compose, version]
   changed_when: false
-  when: docker_verify_cli | bool
+  when:
+    - docker_verify_cli | bool
+    - not docker_reboot_required

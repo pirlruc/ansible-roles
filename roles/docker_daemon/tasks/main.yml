@@ -21,12 +21,22 @@
     group: root
     mode: "0755"
 
+- name: Look for an existing daemon.json
+  ansible.builtin.stat:
+    path: /etc/docker/daemon.json
+  register: docker_daemon_file
+
+# A file that exists but cannot be read stops the role. Only a missing file is an empty document.
 - name: Read the current daemon.json
   ansible.builtin.slurp:
     src: /etc/docker/daemon.json
   register: docker_daemon_current
-  failed_when: false
-  changed_when: false
+  when: docker_daemon_file.stat.exists
+
+- name: Look for dockerd
+  ansible.builtin.stat:
+    path: "{{ docker_daemon_binary }}"
+  register: docker_daemon_dockerd
 
 - name: Merge the hardened daemon.json
   ansible.builtin.copy:
@@ -34,6 +44,8 @@
     owner: root
     group: root
     mode: "0644"
+    validate: >-
+      {{ (docker_daemon_binary ~ ' --validate --config-file %s') if docker_daemon_dockerd.stat.exists else omit }}
     content: "{{ docker_daemon_merged | to_nice_json }}\n"
   vars:
     docker_daemon_existing: >-
@@ -41,4 +53,4 @@
          if ((docker_daemon_current.content | default('') | b64decode | trim) | length > 0)
          else {} }}
     docker_daemon_merged: "{{ docker_daemon_existing | combine(docker_daemon_required, recursive=True) }}"
-  notify: Restart docker
+  notify: Restart Docker after a daemon.json change

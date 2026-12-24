@@ -15,3 +15,6 @@
           - (docker_daemon_file.content | b64decode | from_json)['no-new-privileges'] | bool
           - "'tcp://' not in (docker_daemon_file.content | b64decode)"
         quiet: true
+
+    - name: An unreadable daemon.json stops the role
+      ansible.builtin.include_tasks: ../shared/tasks/unreadable-daemon-json.yml

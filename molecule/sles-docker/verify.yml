@@ -26,3 +26,6 @@
         that:
           - compose_version.rc == 0
           - compose_version.stdout | length > 0
+
+    - name: An invalid key does not reach daemon.json
+      ansible.builtin.include_tasks: ../shared/tasks/invalid-daemon-key.yml

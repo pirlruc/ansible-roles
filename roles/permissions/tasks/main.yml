@@ -1,4 +1,17 @@
 ---
+# sudo skips a drop-in whose name contains a dot or ends in ~, so the rule would silently not apply.
+- name: Reject drop-in names that sudo skips
+  ansible.builtin.assert:
+    quiet: true
+    that: >-
+      item.name is match('^[A-Za-z0-9_-]+$')
+      or (item.state | default('present') == 'absent' and item.name is match('^[A-Za-z0-9_-][A-Za-z0-9._~-]*$'))
+    fail_msg: >-
+      permissions_sudoers name '{{ item.name }}' must contain only letters, digits, _ and -.
+  loop: "{{ permissions_sudoers }}"
+  loop_control:
+    label: "{{ item.name }}"
+
 - name: Apply filesystem permissions
   ansible.builtin.file:
     path: "{{ item.path }}"

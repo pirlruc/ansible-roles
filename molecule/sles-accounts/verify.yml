@@ -50,3 +50,6 @@
     - name: SLES installed the git-core package
       ansible.builtin.command: rpm -q git-core  # noqa: command-instead-of-module
       changed_when: false
+
+    - name: The roles refuse unsafe input
+      ansible.builtin.include_tasks: ../shared/tasks/reject-accounts.yml
