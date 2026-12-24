@@ -1,7 +1,7 @@
 # Authored backlog for this repository.
 #
 # Schema: https://github.com/pirlruc/github-scaffold/blob/main/docs/issues-schema.md
-# Methodology: https://github.com/pirlruc/methodologies/tree/1.3.0/github-issue-adr
+# Methodology: https://github.com/pirlruc/methodologies/tree/1.19.0/github-issue-adr
 
 milestones:
   - name: Continuous improvement
@@ -406,3 +406,54 @@ milestones:
             guardrail_refs:
               - CI-019
               - CI-034
+
+      - id: AR-ROLE-004
+        status: done
+        title: Roles stop on input they cannot apply safely
+        overview:
+          problem: >-
+            docker_daemon replaced a daemon.json that it could not read and
+            wrote keys that dockerd rejects. docker trusted any signing key the
+            download returned. permissions installed drop-ins that sudo skips.
+            Each case reported success.
+          goal: >-
+            Every case stops the role with a message, and a Molecule scenario
+            proves it on Ubuntu and SLES.
+        decision: >-
+          In the context of roles that write root-owned host configuration,
+          facing input that is unreadable, invalid, or unpinned, we decided to
+          validate before the write and stop on failure, to achieve a host that
+          keeps its last working configuration, accepting that a rotated signing
+          key needs a new release.
+        architecture:
+          target: Role input validation
+          modules:
+            - roles/docker
+            - roles/docker_daemon
+            - roles/users
+            - roles/permissions
+            - molecule/shared/tasks
+        acceptance_criteria:
+          - An unreadable daemon.json stops docker_daemon
+          - dockerd --validate accepts the merged file before it is installed
+          - A signing key with another checksum or fingerprint stops docker
+          - A drop-in name with a dot stops permissions
+        guardrail_refs:
+          - ANSIBLE-SEC-004
+          - ANSIBLE-TEST-001
+          - SC-DEP-003
+        tasks:
+          - id: AR-ROLE-004-T1
+            status: done
+            title: Validate the input and cover each refusal in Molecule
+            instructions:
+              files:
+                - roles/docker/tasks/main.yml
+                - roles/docker_daemon/tasks/main.yml
+                - roles/permissions/tasks/main.yml
+                - roles/users/tasks/main.yml
+                - molecule/shared/tasks/
+            verification:
+              - RUN_MOLECULE=1 bash scripts/check-ci-local.sh
+            guardrail_refs:
+              - ANSIBLE-TEST-001
