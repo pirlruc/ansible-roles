@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A tagged release reports `docs/guardrail-deviations.yml` to the deviation tracker (REL-PUB-007). The job skips while the variable `FORSETI_URL` is not set.
+
 ## [2.1.0] - 2026-12-24
 
 ### Added
