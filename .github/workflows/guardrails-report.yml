@@ -1,0 +1,42 @@
+# Opt-in tag-time guardrails deviation reporter (GS-REPORT-001, REL-PUB-007).
+# Seeded into .github/workflows/guardrails-report.yml via `sync-templates.sh --with-report`.
+# Pin is forseti-report-action v1.0.2. Non-blocking by default (fail-on-error: false).
+# Skips cleanly with a notice when repository/org variable FORSETI_URL is unset.
+name: guardrails-report
+
+on:
+  push:
+    tags:
+      - "*"
+
+# CI-002
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+# CI-025
+permissions: {}
+
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10 # CI-003
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Skip when FORSETI_URL is unset
+        if: vars.FORSETI_URL == ''
+        run: echo "::notice::FORSETI_URL is not configured; skipping Forseti guardrails deviation report."
+
+      - name: Checkout repository metadata
+        if: vars.FORSETI_URL != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Report deviations to Forseti
+        if: vars.FORSETI_URL != ''
+        uses: pirlruc/forseti-report-action@16a956b498f80fc4422df17405becb3ab3de31c9 # v1.0.2
+        with:
+          url: ${{ vars.FORSETI_URL }}
